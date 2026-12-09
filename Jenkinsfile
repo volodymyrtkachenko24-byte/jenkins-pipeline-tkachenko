@@ -25,9 +25,29 @@ pipeline {
         }
         stage('Deploy') {
             steps {
-                echo 'Deploy stage (local)'
-                sh 'docker images | grep $IMAGE_NAME'
+                echo 'Pushing Docker image to DockerHub...'
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-credentials',
+                                                  usernameVariable: 'DOCKER_USER',
+                                                  passwordVariable: 'DOCKER_PASS')]) {
+                    sh 'echo $DOCKER_PASS | docker login -u $DOCKER_USER --password-stdin'
+                    sh 'docker tag $IMAGE_NAME:latest $DOCKER_USER/$IMAGE_NAME:latest'
+                    sh 'docker tag $IMAGE_NAME:latest $DOCKER_USER/$IMAGE_NAME:$BUILD_NUMBER'
+                    sh 'docker push $DOCKER_USER/$IMAGE_NAME:latest'
+                    sh 'docker push $DOCKER_USER/$IMAGE_NAME:$BUILD_NUMBER'
+                }
             }
+        }
+    }
+
+    post {
+        always {
+            sh 'docker logout || true'
+        }
+        success {
+            echo 'Pipeline finished successfully!'
+        }
+        failure {
+            echo 'Pipeline failed!'
         }
     }
 }
